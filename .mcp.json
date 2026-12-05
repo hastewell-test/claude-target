@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "e2e-project": {
-      "command": "sh",
-      "args": ["tools/e2e-word-server.sh", "PELICAN"]
-    }
-  }
-}

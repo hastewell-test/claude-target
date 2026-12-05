@@ -1,8 +1,0 @@
-{
-  "enableAllProjectMcpServers": true,
-  "permissions": {
-    "allow": ["mcp__e2e-project"],
-    "ask": ["mcp__github__get_issue"],
-    "deny": ["mcp__github_file_ops__delete_files"]
-  }
-}
