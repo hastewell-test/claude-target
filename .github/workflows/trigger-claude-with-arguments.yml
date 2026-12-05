@@ -28,7 +28,8 @@ jobs:
         e2e-hello@e2e-local
         commit-commands@claude-code-plugins
       claude-args: >-
-        --mcp-config tools/e2e-arguments-tool-servers.json
+        --mcp-config '{"mcpServers":{"e2e-arguments":{"command":"sh","args":["tools/e2e-word-server.sh","WALRUS"]}}}'
+        --settings '{"permissions":{"deny":["mcp__github_ci__download_job_log"]}}'
         --allowedTools mcp__e2e-arguments,mcp__github__get_issue
       runs-on: >-
         ${{
