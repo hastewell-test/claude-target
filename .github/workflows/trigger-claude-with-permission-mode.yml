@@ -18,7 +18,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@c5e212c697b0ca802fd93631c4ebd7a595145ffe
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@4384f16cd459e5a6f700bc13cdcd662a99248efa
     with:
       trigger-phrase: "@mode-claude"
       claude-args: --permission-mode acceptEdits
