@@ -1,0 +1,5 @@
+{
+  "name": "e2e-hello",
+  "version": "1.0.0",
+  "description": "A plugin for the end-to-end tests."
+}
