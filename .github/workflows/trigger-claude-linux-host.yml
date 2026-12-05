@@ -29,15 +29,15 @@ jobs:
           ) && (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', github.actor) ||
+          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', 'sasun-argebiz') ||
           (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","ephemeral"]}}', github.actor) ||
+          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","ephemeral"]}}', 'sasun-argebiz') ||
           (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","persisted"]}}', github.actor) ||
+          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","persisted"]}}', 'sasun-argebiz') ||
           'ubuntu-latest'
         }}
       write-access-check-runs-on: >-
@@ -47,7 +47,7 @@ jobs:
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral') ||
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', github.actor) || ''
+          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', 'sasun-argebiz') || ''
         }}
       dev-container-image: >-
         ${{
