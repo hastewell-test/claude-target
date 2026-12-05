@@ -18,7 +18,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@7f8e463f635ccbe3d66ae9ee844a4d9c684722c8
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@7fb5f602c002404731cace4f2fec6e9c23b13e6a
     with:
       runs-on: >-
         ${{
