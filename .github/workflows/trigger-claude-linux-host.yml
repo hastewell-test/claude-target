@@ -26,16 +26,42 @@ jobs:
           (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
+          ) && (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
+          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', github.actor) ||
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
           ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","ephemeral"]}}', github.actor) ||
           (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
           ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","persisted"]}}', github.actor) ||
-          format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', github.actor)
+          'ubuntu-latest'
         }}
       write-access-check-runs-on: >-
-        ${{ format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', github.actor) }}
+        ${{
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
+          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', github.actor) || ''
+        }}
       dev-container-image: >-
-        mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742
+        ${{
+          (
+            contains(github.event.issue.labels.*.name, 'dev-container: dotnet') ||
+            contains(github.event.pull_request.labels.*.name, 'dev-container: dotnet')
+          ) &&
+          'mcr.microsoft.com/devcontainers/dotnet:3.0.1-11.0-resolute@sha256:e1ad6d87ed91afc347d9efd214531268f0f83bace13a9309ccdf162dd2876bf5' ||
+          (
+            contains(github.event.issue.labels.*.name, 'dev-container: base-ubuntu') ||
+            contains(github.event.pull_request.labels.*.name, 'dev-container: base-ubuntu')
+          ) &&
+          'mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742' ||
+          ''
+        }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

@@ -1,0 +1,39 @@
+name: E2E network probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs-on:
+        description: The runs-on value as JSON.
+        required: true
+      targets:
+        description: URLs to try, separated by spaces.
+        required: true
+
+jobs:
+  probe:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    steps:
+      - name: Try the targets
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          echo "runner $RUNNER_NAME"
+          for target in $TARGETS; do
+            code=$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "$target") || true
+            echo "target $target answered $code"
+          done
+
+      - name: Show the Docker this job reaches
+        run: |
+          docker info --format 'docker name={{.Name}} os={{.OperatingSystem}} containers={{.Containers}}' || true
+          ls -l /var/run/docker.sock || true
+
+      - name: Look for and leave markers
+        run: |
+          for marker in /tmp/e2e-marker "$HOME/e2e-marker"; do
+            if [ -e "$marker" ]; then echo "marker $marker found"; else echo "marker $marker not found"; fi
+            touch "$marker"
+          done
+          if docker volume inspect e2e-marker > /dev/null 2>&1; then echo "marker volume found"; else echo "marker volume not found"; fi
+          docker volume create e2e-marker > /dev/null
