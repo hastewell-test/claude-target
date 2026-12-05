@@ -1,0 +1,19 @@
+name: E2E pull and remove an image on a persisted runner
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pull:
+    runs-on:
+      group: member-hosted
+      labels: [sasun-argebiz, persisted]
+    permissions:
+      contents: read
+    steps:
+      - name: Pull an image, keep one and remove the other
+        run: |
+          docker pull busybox:1.37
+          docker pull hello-world:latest
+          docker image inspect --format '{{.Id}}' busybox:1.37 hello-world:latest
+          docker image rm hello-world:latest
