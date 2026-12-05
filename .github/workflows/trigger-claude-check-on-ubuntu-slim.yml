@@ -14,7 +14,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@32e4fad6d53bcad911cf1191596398c43a8d71bd
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@22faa193d3c10af1e5a275a9243ef812d83938d4
     with:
       trigger-phrase: "@slim-claude"
       write-access-check-runs-on: ubuntu-slim
