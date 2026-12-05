@@ -1,0 +1,32 @@
+name: Trigger Claude (repository-level runners, no runner group)
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  claude:
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@7fb5f602c002404731cace4f2fec6e9c23b13e6a
+    with:
+      trigger-phrase: "@repo-claude"
+      runs-on: >-
+        ${{
+          contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') &&
+          format('["{0}","ephemeral"]', github.actor) ||
+          format('["{0}","shared-label"]', github.actor)
+        }}
+      write-access-check-runs-on: ${{ format('["{0}"]', github.actor) }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
