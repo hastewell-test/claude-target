@@ -1,0 +1,26 @@
+name: E2E private image pull
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pull:
+    runs-on:
+      group: member-hosted
+      labels: [sasun-argebiz, ephemeral]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Push a private image and pull it again
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/hastewell-test/e2e-private-image:1
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          printf 'FROM alpine:3.22\nRUN echo private > /private\n' | docker build --tag "$image" -
+          docker push "$image"
+          docker image rm "$image"
+          docker pull "$image"
+          docker image inspect --format '{{.Id}}' "$image"
+          docker logout ghcr.io
