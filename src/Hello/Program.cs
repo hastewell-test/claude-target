@@ -1,6 +1,6 @@
 using System;
 
-Console.WriteLine(Greeting.For("world"));
+Console.WriteLine(Greeting.For("Hastewell"));
 
 static class Greeting
 {
