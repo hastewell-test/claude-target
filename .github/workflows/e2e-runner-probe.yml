@@ -1,0 +1,16 @@
+name: E2E runner probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs-on:
+        description: The runs-on value as JSON, for example {"group":"member-hosted","labels":["sasun-argebiz"]}.
+        required: true
+
+jobs:
+  probe:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    permissions: {}
+    steps:
+      - name: Name the runner
+        run: echo "runner $RUNNER_NAME"
