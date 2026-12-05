@@ -1,0 +1,76 @@
+name: Trigger Claude (with arguments, tool servers and plugins)
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  claude:
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@7fb5f602c002404731cace4f2fec6e9c23b13e6a
+    with:
+      trigger-phrase: "@args-claude"
+      plugin-marketplaces: |
+        ./e2e-marketplace
+        https://github.com/anthropics/claude-code.git
+      plugins: |
+        e2e-hello@e2e-local
+        commit-commands@claude-code-plugins
+      claude-args: >-
+        --mcp-config tools/e2e-arguments-tool-servers.json
+        --allowedTools mcp__e2e-arguments,mcp__github__get_issue
+      runs-on: >-
+        ${{
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
+          ) && (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
+          ) && format('{{"group":"member-hosted","labels":["{0}"]}}', github.actor) ||
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
+          ) && format('{{"group":"member-hosted","labels":["{0}","ephemeral"]}}', github.actor) ||
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
+          ) && format('{{"group":"member-hosted","labels":["{0}","persisted"]}}', github.actor) ||
+          'ubuntu-latest'
+        }}
+      write-access-check-runs-on: >-
+        ${{
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
+          ) && format('{{"group":"member-hosted","labels":["{0}"]}}', github.actor) || ''
+        }}
+      dev-container-image: >-
+        ${{
+          (
+            contains(github.event.issue.labels.*.name, 'dev-container: dotnet') ||
+            contains(github.event.pull_request.labels.*.name, 'dev-container: dotnet')
+          ) &&
+          'mcr.microsoft.com/devcontainers/dotnet:3.0.1-11.0-resolute@sha256:e1ad6d87ed91afc347d9efd214531268f0f83bace13a9309ccdf162dd2876bf5' ||
+          (
+            contains(github.event.issue.labels.*.name, 'dev-container: base-ubuntu') ||
+            contains(github.event.pull_request.labels.*.name, 'dev-container: base-ubuntu')
+          ) &&
+          'mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742' ||
+          ''
+        }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
