@@ -24,11 +24,6 @@ jobs:
             echo "target $target answered $code"
           done
 
-      - name: Show whether IPv6 is on
-        run: |
-          echo "disable_ipv6 all=$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6) default=$(cat /proc/sys/net/ipv6/conf/default/disable_ipv6)"
-          ip -6 address 2> /dev/null || cat /proc/net/if_inet6 || true
-
       - name: Show the Docker this job reaches
         run: |
           docker info --format 'docker name={{.Name}} os={{.OperatingSystem}} containers={{.Containers}}' || true
