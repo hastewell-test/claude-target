@@ -18,7 +18,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@e53a2eba301d880425d2eef84f5fa4ba5ba7b395
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@516aa0c53a896ea06be82f161719b6d947b0ab4f
     with:
       runs-on: >-
         ${{
@@ -62,6 +62,5 @@ jobs:
           'mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742' ||
           ''
         }}
-      queue-runs-on-same-issue-or-pull-request: true
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
