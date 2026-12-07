@@ -1,0 +1,34 @@
+name: E2E comment edit check
+
+on:
+  push:
+    branches: [e2e-comment-edit-check]
+
+jobs:
+  issues-write-only:
+    runs-on: ubuntu-slim
+    permissions:
+      issues: write
+    steps:
+      - name: Edit Claude's comments with the same body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for comment in 7438948326 7455562323; do
+            body=$(gh api "repos/$GITHUB_REPOSITORY/issues/comments/$comment" --jq .body)
+            if gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -f body="$body" --jq '"edited \(.id) by token, author \(.user.login)"'; then :; else echo "refused $comment"; fi
+          done
+
+  pull-requests-write-only:
+    runs-on: ubuntu-slim
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Edit Claude's comments with the same body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for comment in 7438948326 7455562323; do
+            body=$(gh api "repos/$GITHUB_REPOSITORY/issues/comments/$comment" --jq .body)
+            if gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -f body="$body" --jq '"edited \(.id) by token, author \(.user.login)"'; then :; else echo "refused $comment"; fi
+          done
