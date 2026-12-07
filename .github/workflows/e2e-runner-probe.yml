@@ -6,6 +6,9 @@ on:
       runs-on:
         description: The runs-on value as JSON, for example {"group":"member-hosted","labels":["sasun-argebiz"]}.
         required: true
+      seconds:
+        description: How long the job runs after naming its runner.
+        default: "0"
 
 jobs:
   probe:
@@ -14,3 +17,11 @@ jobs:
     steps:
       - name: Name the runner
         run: echo "runner $RUNNER_NAME"
+
+      - name: Run for the given time
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds }}
+        run: |
+          echo "started at $(date -u +%H:%M:%SZ)"
+          sleep "$SECONDS_TO_RUN"
+          echo "ended at $(date -u +%H:%M:%SZ)"
