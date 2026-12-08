@@ -45,7 +45,7 @@ jobs:
       - name: Start sandbox
         id: sandbox
         if: inputs.mode != 'report'
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@90d6bf413d29b8e461b675c98b11598e4bab5c14
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@15c7f38485937d59dbed4fa3e66e54681daf2822
         with:
           keep-images: ${{ inputs.keep-images }}
 
@@ -70,7 +70,7 @@ jobs:
       - name: Start a second sandbox
         id: second-sandbox
         if: inputs.mode == 'two'
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@90d6bf413d29b8e461b675c98b11598e4bab5c14
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@15c7f38485937d59dbed4fa3e66e54681daf2822
         with:
           name: second
 
