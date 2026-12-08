@@ -98,7 +98,7 @@ jobs:
         run: |
           image=$(docker ps --filter label=com.docker.compose.service=sandbox --format '{{.Image}}' | head -n 1)
           echo "restarting runner container $(hostname) with a helper from $image at $(date -u +%H:%M:%S)"
-          docker run --detach --rm --volume /var/run/docker.sock:/var/run/docker.sock --entrypoint sh "$image" \
+          docker run --detach --rm --user root --volume /var/run/docker.sock:/var/run/docker.sock --entrypoint sh "$image" \
             -c "sleep 3; docker restart --time 0 $(hostname)"
           sleep 300
 
