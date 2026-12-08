@@ -1,0 +1,6 @@
+name: E2E check that this job's sandbox is gone at the end
+description: Its post step runs after the post steps of later actions and fails when this job's sandbox or its start helper is still there.
+runs:
+  using: node24
+  main: main.js
+  post: post.js

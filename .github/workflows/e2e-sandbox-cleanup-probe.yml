@@ -1,0 +1,80 @@
+name: E2E sandbox cleanup probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs-on:
+        description: The runs-on value as JSON, for example "ubuntu-24.04" or {"group":"member-hosted","labels":["sasun-argebiz","linux-sbx","persisted"]}.
+        required: true
+      mode:
+        description: normal, fail, hold (runs for the given seconds), restart-runner (restarts its own runner container at once, as a sudden stop does) or report (no sandbox; shows the runner's Docker and the runner's log).
+        default: normal
+      keep-images:
+        description: true or false.
+        default: "true"
+      seconds:
+        description: How long hold runs.
+        default: "60"
+
+jobs:
+  probe:
+    runs-on: ${{ startsWith(inputs.runs-on, '{') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    permissions:
+      contents: read
+    steps:
+      - name: Name the runner
+        run: echo "runner $RUNNER_NAME, label offered by the runner '${LABEL_REMOVED_AT_RUNNER_START:-}'"
+
+      - name: Checkout repository
+        if: inputs.mode != 'report'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Check at the end that the sandbox is gone
+        if: inputs.mode != 'report'
+        uses: ./.github/actions/e2e-check-sandbox-gone-at-end
+
+      - name: Start sandbox
+        id: sandbox
+        if: inputs.mode != 'report'
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@e4bb8edca3c432d1b9a08cfc76f78320c851d707
+        with:
+          keep-images: ${{ inputs.keep-images }}
+
+      - name: Use the sandbox
+        if: inputs.mode != 'report'
+        env:
+          SANDBOX_DOCKER: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+        run: |
+          "$SANDBOX_DOCKER" info --format 'sandbox Docker {{.ServerVersion}}, images {{.Images}}'
+          docker ps --filter label=com.docker.compose.service=sandbox --format '{{.Names}} {{.Labels}}'
+          docker network ls --filter "name=-$GITHUB_RUN_ID-" --format '{{.Name}} {{.Labels}}'
+
+      - name: Fail
+        if: inputs.mode == 'fail'
+        run: exit 1
+
+      - name: Hold
+        if: inputs.mode == 'hold'
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds }}
+        run: sleep "$SECONDS_TO_RUN"
+
+      - name: Restart the runner container at once
+        if: inputs.mode == 'restart-runner'
+        run: |
+          image=$(docker ps --filter label=com.docker.compose.service=sandbox --format '{{.Image}}' | head -n 1)
+          echo "restarting runner container $(hostname) with a helper from $image at $(date -u +%H:%M:%S)"
+          docker run --detach --rm --volume /var/run/docker.sock:/var/run/docker.sock --entrypoint sh "$image" \
+            -c "sleep 3; docker restart --time 0 $(hostname)"
+          sleep 300
+
+      - name: Report the runner's Docker and log
+        if: inputs.mode == 'report'
+        run: |
+          docker ps --all --format '{{.Names}} {{.Status}} {{.Labels}}'
+          docker network ls --format '{{.Name}} {{.Labels}}'
+          docker volume ls --format '{{.Name}}'
+          for runner in $(docker ps --all --filter label=com.docker.compose.service=runner --format '{{.Names}}'); do
+            echo "log of $runner:"
+            docker logs "$runner" 2>&1 | grep 'start-runner:' | tail -n 20
+          done
