@@ -7,7 +7,7 @@ on:
         description: The runs-on value as JSON, for example "ubuntu-24.04" or {"group":"member-hosted","labels":["sasun-argebiz","linux-sbx","persisted"]}.
         required: true
       mode:
-        description: normal, fail, hold (runs for the given seconds), restart-runner (restarts its own runner container at once, as a sudden stop does) or report (no sandbox; shows the runner's Docker and the runner's log).
+        description: normal, fail, plant (plants another job's leftover before the start), two (starts a second sandbox), hold (runs for the given seconds), restart-runner (restarts its own runner container at once, as a sudden stop does) or report (no sandbox; shows the runner's Docker and the runner's log).
         default: normal
       keep-images:
         description: true or false.
@@ -33,6 +33,15 @@ jobs:
         if: inputs.mode != 'report'
         uses: ./.github/actions/e2e-check-sandbox-gone-at-end
 
+      - name: Plant a leftover of another job of this runner
+        if: inputs.mode == 'plant'
+        run: |
+          docker run --detach --name "planted-$GITHUB_RUN_ID" --label "runner-of-job=$RUNNER_NAME" \
+            --label job-of-sandbox=planted --label "com.docker.compose.project=planted-$GITHUB_RUN_ID" \
+            --entrypoint sleep docker:29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f 3600
+          docker network create --label "runner-of-job=$RUNNER_NAME" --label job-of-sandbox=planted \
+            --label "com.docker.compose.project=planted-$GITHUB_RUN_ID" "planted-$GITHUB_RUN_ID"
+
       - name: Start sandbox
         id: sandbox
         if: inputs.mode != 'report'
@@ -48,6 +57,31 @@ jobs:
           "$SANDBOX_DOCKER" info --format 'sandbox Docker {{.ServerVersion}}, images {{.Images}}'
           docker ps --filter label=com.docker.compose.service=sandbox --format '{{.Names}} {{.Labels}}'
           docker network ls --filter "name=-$GITHUB_RUN_ID-" --format '{{.Name}} {{.Labels}}'
+
+      - name: Check that the planted leftover is gone
+        if: inputs.mode == 'plant'
+        run: |
+          if docker ps --all --format '{{.Names}}' | grep "planted-$GITHUB_RUN_ID" ||
+            docker network ls --format '{{.Name}}' | grep "planted-$GITHUB_RUN_ID"; then
+            echo "::error::the planted leftover is still there"; exit 1
+          fi
+          echo "PASS: the planted leftover was removed"
+
+      - name: Start a second sandbox
+        id: second-sandbox
+        if: inputs.mode == 'two'
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@e8ab3d59d9b40e66e2d2de6de4de8f22db9dd1ca
+        with:
+          name: second
+
+      - name: Check that both sandboxes run
+        if: inputs.mode == 'two'
+        env:
+          SANDBOX_DOCKER: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+          SECOND_SANDBOX_DOCKER: ${{ steps.second-sandbox.outputs.sandbox-docker-path }}
+        run: |
+          "$SANDBOX_DOCKER" info --format 'first sandbox Docker {{.ServerVersion}}'
+          "$SECOND_SANDBOX_DOCKER" info --format 'second sandbox Docker {{.ServerVersion}}'
 
       - name: Fail
         if: inputs.mode == 'fail'
