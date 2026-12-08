@@ -18,7 +18,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@81311a4ff457b2263fc8bc8a8701c4b52b831197
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@f89ea212118a884c1eeb52fe2a09e8ff29f2fea7
     with:
       trigger-phrase: "@cleanup-claude"
       plugin-marketplaces: |
