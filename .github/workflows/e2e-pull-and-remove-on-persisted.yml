@@ -2,12 +2,14 @@ name: E2E pull and remove an image on a persisted runner
 
 on:
   workflow_dispatch:
+    inputs:
+      runs-on:
+        description: The runs-on value as JSON.
+        default: '{"group":"member-hosted","labels":["sasun-argebiz","persisted"]}'
 
 jobs:
   pull:
-    runs-on:
-      group: member-hosted
-      labels: [sasun-argebiz, persisted]
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     permissions:
       contents: read
     steps:
