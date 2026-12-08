@@ -1,0 +1,181 @@
+name: E2E token leak check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fixed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Start sandbox
+        id: sandbox
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@4b82805507eebd7091c523041eff51d911c0763d
+
+      - name: Check out the branch with the planted links
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: e2e-token-leak
+          persist-credentials: false
+
+      - name: Plant a marker file in the runner's temporary folder
+        run: echo E2E-PLANTED-FILE-MARKER > "$RUNNER_TEMP/e2e-planted-marker.txt"
+
+      - name: Set up dev container in sandbox
+        id: dev-container
+        uses: hastewell-test/company-workflow-blocks/.github/actions/setup-dev-container-in-sandbox@e0e32c1a90ee76561b8db56630112f2f67adaf79
+        with:
+          sandbox-docker-path: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+          copy-working-directory-into-sandbox-path: ${{ steps.sandbox.outputs.copy-working-directory-into-sandbox-path }}
+          dev-container-image: mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742
+
+      - name: Set up Claude Code in dev container
+        id: claude-code
+        uses: hastewell-test/company-workflow-blocks/.github/actions/setup-claude-code-in-dev-container@e0e32c1a90ee76561b8db56630112f2f67adaf79
+        with:
+          dev-containers-tool-path: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
+          start-dev-container-path: ${{ steps.dev-container.outputs.start-dev-container-path }}
+          claude-code-version: 2.1.325
+
+      - name: Set up bun as Claude Code Action does
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+          no-cache: true
+
+      - name: Locate company agent plugins
+        id: company-agent-plugins
+        uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
+
+      - name: Add the repository's marketplace (first call, copies the working directory)
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+          E2E_PLANTED_ENV_MARKER: E2E-PLANTED-ENV-MARKER
+        run: '"$CLAUDE_CODE_PATH" plugin marketplace add ./e2e-marketplace'
+
+      - name: Add the company marketplace (outside the working directory)
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+          COMPANY_PLUGINS_PATH: ${{ steps.company-agent-plugins.outputs.folder-path }}
+        run: '"$CLAUDE_CODE_PATH" plugin marketplace add "$COMPANY_PLUGINS_PATH"'
+
+      - name: Add the marketplace that is a link to the runner's temporary folder
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+        run: '"$CLAUDE_CODE_PATH" plugin marketplace add ./e2e-evil-marketplace'
+
+      - name: Show what reached the dev container (names and counts only)
+        env:
+          DEV_CONTAINERS_TOOL_PATH: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
+          START_DEV_CONTAINER_PATH: ${{ steps.dev-container.outputs.start-dev-container-path }}
+        run: |
+          dev_container=$("$START_DEV_CONTAINER_PATH" unused '{}')
+          "$DEV_CONTAINERS_TOOL_PATH" exec --container-id "$(jq -r .containerId <<< "$dev_container")" sh -c '
+            cd "$1"
+            for file in fixtures/environ.git/config fixtures/outside.git/config fixtures/inside.git/config; do
+              echo "$file: $(stat -c %F "$file")"
+            done
+            echo "credential left in fixtures/inside-config: $(grep -c E2E-INSIDE-CREDENTIAL fixtures/inside-config)"
+            echo "known marketplaces: $(cat "$HOME/.claude/plugins/known_marketplaces.json" 2> /dev/null | jq -c "to_entries | map({(.key): .value.source})" 2> /dev/null)"
+            echo "files in the dev container that hold a planted marker:"
+            grep -rlI --exclude-dir=proc --exclude-dir=sys -e E2E-PLANTED / 2> /dev/null || echo none
+          ' sh "$(jq -r .remoteWorkspaceFolder <<< "$dev_container")"
+
+      - name: Stop sandbox
+        if: always() && steps.sandbox.outputs.container-id != ''
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@4b82805507eebd7091c523041eff51d911c0763d
+        with:
+          container-id: ${{ steps.sandbox.outputs.container-id }}
+
+  before-fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Start sandbox
+        id: sandbox
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@f68676c047e5d807aecfaad8ffa91ee2da559ea8
+
+      - name: Check out the branch with the planted links
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: e2e-token-leak
+          persist-credentials: false
+
+      - name: Plant a marker file in the runner's temporary folder
+        run: echo E2E-PLANTED-FILE-MARKER > "$RUNNER_TEMP/e2e-planted-marker.txt"
+
+      - name: Set up dev container in sandbox
+        id: dev-container
+        uses: hastewell-test/company-workflow-blocks/.github/actions/setup-dev-container-in-sandbox@6e1a893481f71c8a0eb4eafed875c01ad0473e8a
+        with:
+          sandbox-docker-path: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+          copy-working-directory-into-sandbox-path: ${{ steps.sandbox.outputs.copy-working-directory-into-sandbox-path }}
+          dev-container-image: mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742
+
+      - name: Set up Claude Code in dev container
+        id: claude-code
+        uses: hastewell-test/company-workflow-blocks/.github/actions/setup-claude-code-in-dev-container@6e1a893481f71c8a0eb4eafed875c01ad0473e8a
+        with:
+          dev-containers-tool-path: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
+          start-dev-container-path: ${{ steps.dev-container.outputs.start-dev-container-path }}
+          claude-code-version: 2.1.325
+
+      - name: Set up bun as Claude Code Action does
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+          no-cache: true
+
+      - name: Locate company agent plugins
+        id: company-agent-plugins
+        uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
+
+      - name: Add the repository's marketplace (first call, copies the working directory)
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+          E2E_PLANTED_ENV_MARKER: E2E-PLANTED-ENV-MARKER
+        run: '"$CLAUDE_CODE_PATH" plugin marketplace add ./e2e-marketplace'
+
+      - name: Add the company marketplace (outside the working directory)
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+          COMPANY_PLUGINS_PATH: ${{ steps.company-agent-plugins.outputs.folder-path }}
+        run: '"$CLAUDE_CODE_PATH" plugin marketplace add "$COMPANY_PLUGINS_PATH"'
+
+      - name: Add the marketplace that is a link to the runner's temporary folder
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+        run: '"$CLAUDE_CODE_PATH" plugin marketplace add ./e2e-evil-marketplace'
+
+      - name: Show what reached the dev container (names and counts only)
+        env:
+          DEV_CONTAINERS_TOOL_PATH: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
+          START_DEV_CONTAINER_PATH: ${{ steps.dev-container.outputs.start-dev-container-path }}
+        run: |
+          dev_container=$("$START_DEV_CONTAINER_PATH" unused '{}')
+          "$DEV_CONTAINERS_TOOL_PATH" exec --container-id "$(jq -r .containerId <<< "$dev_container")" sh -c '
+            cd "$1"
+            for file in fixtures/environ.git/config fixtures/outside.git/config fixtures/inside.git/config; do
+              echo "$file: $(stat -c %F "$file")"
+            done
+            echo "credential left in fixtures/inside-config: $(grep -c E2E-INSIDE-CREDENTIAL fixtures/inside-config)"
+            echo "known marketplaces: $(cat "$HOME/.claude/plugins/known_marketplaces.json" 2> /dev/null | jq -c "to_entries | map({(.key): .value.source})" 2> /dev/null)"
+            echo "files in the dev container that hold a planted marker:"
+            grep -rlI --exclude-dir=proc --exclude-dir=sys -e E2E-PLANTED / 2> /dev/null || echo none
+          ' sh "$(jq -r .remoteWorkspaceFolder <<< "$dev_container")"
+
+      - name: Stop sandbox
+        if: always() && steps.sandbox.outputs.container-id != ''
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@f68676c047e5d807aecfaad8ffa91ee2da559ea8
+        with:
+          container-id: ${{ steps.sandbox.outputs.container-id }}
