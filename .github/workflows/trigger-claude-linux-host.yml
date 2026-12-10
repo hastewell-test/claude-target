@@ -29,25 +29,35 @@ jobs:
           ) && (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', 'sasun-argebiz') ||
+          ) && format('{{"group":"member-hosted","labels":["{0}"]}}', 'linux-c6f') ||
           (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","ephemeral"]}}', 'sasun-argebiz') ||
+          ) && format('{{"group":"member-hosted","labels":["{0}.ephemeral"]}}', 'linux-c6f') ||
           (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e","persisted"]}}', 'sasun-argebiz') ||
+          ) && format('{{"group":"member-hosted","labels":["{0}.persisted"]}}', 'linux-c6f') ||
           'ubuntu-latest'
         }}
       write-access-check-runs-on: >-
         ${{
           (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
-            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
+          ) && (
             contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
             contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
-          ) && format('{{"group":"member-hosted","labels":["{0}","linux-e2e"]}}', 'sasun-argebiz') || ''
+          ) && format('{{"group":"member-hosted","labels":["{0}"]}}', 'linux-c6f') ||
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-ephemeral') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-ephemeral')
+          ) && format('{{"group":"member-hosted","labels":["{0}.ephemeral"]}}', 'linux-c6f') ||
+          (
+            contains(github.event.issue.labels.*.name, 'runner: member-hosted-persisted') ||
+            contains(github.event.pull_request.labels.*.name, 'runner: member-hosted-persisted')
+          ) && format('{{"group":"member-hosted","labels":["{0}.persisted"]}}', 'linux-c6f') ||
+          ''
         }}
       dev-container-image: >-
         ${{
