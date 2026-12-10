@@ -42,16 +42,20 @@ fi
 echo "Layers: given $(jq length <<< "$base_layers"), built $(jq length <<< "$built_layers")"
 [[ $(jq length <<< "$built_layers") == $(( $(jq length <<< "$base_layers") + 1 )) ]] || fail "more than one layer added"
 
-base_config=$(docker image inspect --format '{{json .Config}}' "$image" | jq --sort-keys .)
-built_config=$(docker image inspect --format '{{json .Config}}' "$built" | jq --sort-keys .)
+# Equal in meaning: the legacy Image field (empty from BuildKit) and an empty entrypoint list or none.
+config_in_meaning='del(.Image) | if .Entrypoint == [] then .Entrypoint = null else . end'
+base_config=$(docker image inspect --format '{{json .Config}}' "$image" | jq --sort-keys "$config_in_meaning")
+built_config=$(docker image inspect --format '{{json .Config}}' "$built" | jq --sort-keys "$config_in_meaning")
 if [[ $base_config != "$built_config" ]]; then
   fail "the image configuration changed"
   diff <(echo "$base_config") <(echo "$built_config") || true
 fi
-for field in Os Architecture Variant; do
-  [[ $(docker image inspect --format "{{.$field}}" "$image") == $(docker image inspect --format "{{.$field}}" "$built") ]] ||
-    fail "$field changed"
-done
+# Equal in meaning: arm64 with variant v8 or with none (v8 is arm64's default variant).
+platform_in_meaning() {
+  docker image inspect --format '{{.Os}}/{{.Architecture}}{{with .Variant}}/{{.}}{{end}}' "$1" | sed 's#^linux/arm64/v8$#linux/arm64#'
+}
+echo "Platform: given $(docker image inspect --format '{{.Os}}/{{.Architecture}} variant={{.Variant}}' "$image"), built $(docker image inspect --format '{{.Os}}/{{.Architecture}} variant={{.Variant}}' "$built")"
+[[ $(platform_in_meaning "$image") == $(platform_in_meaning "$built") ]] || fail "the platform changed"
 
 listing_of "$image" > base-listing.txt
 listing_of "$built" > built-listing.txt
