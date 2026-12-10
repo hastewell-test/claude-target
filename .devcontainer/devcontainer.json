@@ -1,0 +1,4 @@
+{
+  "name": "The repository's own dev container (not used by the runner system)",
+  "image": "mcr.microsoft.com/devcontainers/base:alpine-3.22"
+}
