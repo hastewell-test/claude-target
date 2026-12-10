@@ -1,0 +1,36 @@
+name: Trigger Claude (two-step Claude Code build, many images, x64 and arm64)
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  claude:
+    if: contains(github.event.comment.body, '@twostep-claude')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, image: "debian:12-slim" }
+          - { runner: ubuntu-24.04, image: "ubuntu:24.04" }
+          - { runner: ubuntu-24.04, image: "alpine:3.25.0" }
+          - { runner: ubuntu-24.04, image: "node:22-alpine" }
+          - { runner: ubuntu-24.04, image: "mcr.microsoft.com/devcontainers/base:debian" }
+          - { runner: ubuntu-24.04, image: "docker/sandbox-templates:claude-code-minimal-0.10.0" }
+          - { runner: ubuntu-24.04-arm, image: "debian:12-slim" }
+          - { runner: ubuntu-24.04-arm, image: "alpine:3.25.0" }
+          - { runner: ubuntu-24.04-arm, image: "mcr.microsoft.com/devcontainers/base:debian" }
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@f2a3a0ca6a304eb818050b2d90999a14471420d9
+    with:
+      trigger-phrase: "@twostep-claude"
+      runs-on: ${{ matrix.runner }}
+      dev-container-image: ${{ matrix.image }}
+      queue-runs-on-same-issue-or-pull-request: false
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

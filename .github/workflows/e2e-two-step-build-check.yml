@@ -1,0 +1,38 @@
+name: E2E two-step build check
+
+on:
+  workflow_dispatch:
+    inputs:
+      workflow-blocks-commit:
+        type: string
+        required: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        image:
+          - debian:12-slim
+          - ubuntu:24.04
+          - alpine:3.25.0
+          - node:22-alpine
+          - mcr.microsoft.com/devcontainers/base:debian
+          - docker/sandbox-templates:claude-code-minimal-0.10.0
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: hastewell-test/company-workflow-blocks
+          ref: ${{ inputs.workflow-blocks-commit }}
+          path: workflow-blocks
+      - name: Build and check
+        run: >-
+          bash .github/workflow-scripts/check-image-with-claude-code.sh
+          workflow-blocks/.github/actions/setup-claude-code-in-dev-container/image-with-claude-code/build-image-with-claude-code.sh
+          "${{ matrix.image }}" 2.1.325
