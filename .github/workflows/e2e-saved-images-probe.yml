@@ -1,0 +1,69 @@
+name: E2E saved images probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs-on:
+        description: The runs-on value as JSON, for example {"group":"member-hosted","labels":["linux-b78.ephemeral"]}.
+        required: true
+      pull:
+        description: Images to pull on the runner's Docker, separated by spaces.
+        default: ""
+      sandbox:
+        description: Whether the job starts a sandbox with the start-sandbox action of test shr 56b9b40 (real a3ac546).
+        type: boolean
+        default: true
+
+jobs:
+  probe:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    permissions:
+      contents: read
+    steps:
+      - name: Name the runner and list the images it starts with
+        run: |
+          echo "runner $RUNNER_NAME at $(date -u +%H:%M:%SZ)"
+          date -u +%s > /tmp/job-started-at
+          docker image ls --digests
+          docker image inspect --format 'pinned sandbox image present: {{.Id}} {{.RepoDigests}}' \
+            docker:29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f ||
+            echo "pinned sandbox image NOT present"
+
+      - name: Pull images
+        if: inputs.pull != ''
+        env:
+          IMAGES: ${{ inputs.pull }}
+        run: |
+          for image in $IMAGES; do
+            docker pull "$image"
+          done
+
+      - name: Checkout repository
+        if: inputs.sandbox
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Check at the end that the sandbox is gone
+        if: inputs.sandbox
+        uses: ./.github/actions/e2e-check-sandbox-gone-at-end
+
+      - name: Start sandbox
+        id: sandbox
+        if: inputs.sandbox
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@56b9b40ca33879271c90039f847e53fee7c7c6db
+        with:
+          keep-images: "true"
+
+      - name: Use the sandbox and list the pulls of the runner's Docker during the job
+        if: inputs.sandbox
+        env:
+          SANDBOX_DOCKER: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+        run: |
+          "$SANDBOX_DOCKER" info --format 'sandbox Docker {{.ServerVersion}}, images {{.Images}}'
+          docker ps --filter label=com.docker.compose.service=sandbox --format '{{.Names}} {{.Image}}'
+          echo "pulls on the runner's Docker since the job started (none expected):"
+          docker events --since "$(cat /tmp/job-started-at)" --until "$(date -u +%s)" --filter type=image --filter event=pull \
+            --format '{{.Action}} {{.Actor.ID}}'
+          echo "end of pulls"
+
+      - name: List the images the job leaves
+        run: docker image ls --digests
