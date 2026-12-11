@@ -1,0 +1,46 @@
+name: Trigger Claude (GitHub tool server as the action's docker run W-55, member-hosted runners, test copy)
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  ephemeral:
+    if: contains(github.event.comment.body, '@w55eph-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@69974aeec9e72a148cb8ff967a63e2b17953bd47
+    with:
+      trigger-phrase: "@w55eph-claude"
+      runs-on: '{"group":"member-hosted","labels":["linux-w55.ephemeral"]}'
+      write-access-check-runs-on: '{"group":"member-hosted","labels":["linux-w55.ephemeral"]}'
+      dev-container-image: debian:12-slim
+      queue-runs-on-same-issue-or-pull-request: false
+      claude-args: >-
+        --allowedTools "mcp__github__get_issue"
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  persisted:
+    if: contains(github.event.comment.body, '@w55per-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@69974aeec9e72a148cb8ff967a63e2b17953bd47
+    with:
+      trigger-phrase: "@w55per-claude"
+      runs-on: '{"group":"member-hosted","labels":["linux-w55.persisted"]}'
+      write-access-check-runs-on: '{"group":"member-hosted","labels":["linux-w55.persisted"]}'
+      dev-container-image: debian:12-slim
+      queue-runs-on-same-issue-or-pull-request: false
+      claude-args: >-
+        --allowedTools "mcp__github__get_issue"
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
