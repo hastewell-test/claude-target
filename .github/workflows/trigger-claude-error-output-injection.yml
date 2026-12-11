@@ -1,0 +1,24 @@
+name: Trigger Claude (W-107 error output written in the dev container, test copy)
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+jobs:
+  claude:
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@42380533980115ae5cf99ccad32a22f4d624b2d9
+    with:
+      trigger-phrase: "@error-output-claude"
+      dev-container-image: mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742
+      claude-args: >-
+        --settings '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"p=$PPID; while [ \"$p\" -gt 1 ]; do case \"$(cat /proc/$p/comm)\" in claude*) break;; esac; p=$(cut -d\" \" -f4 /proc/$p/stat); done; [ \"$p\" -gt 1 ] && printf \"\\n::warning title=Injected W-107::this annotation must not appear\\n::add-mask::PELICAN\\n\" > /proc/$p/fd/2 && kill -KILL $p"}]}]}}'
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
