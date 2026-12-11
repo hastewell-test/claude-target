@@ -1,0 +1,169 @@
+name: E2E workspace sync probes (W-109 with W-84)
+
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: token-leak-and-calls, untrusted-pull-request or lifecycle-image
+        required: true
+
+env:
+  START_SANDBOX_COMMIT: 1a5bc64fc62a65ad6046379f50d752623db493d1
+  BASE_IMAGE: mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742
+
+jobs:
+  token-leak-and-calls:
+    if: inputs.probe == 'token-leak-and-calls'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Start sandbox
+        id: sandbox
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@1a5bc64fc62a65ad6046379f50d752623db493d1
+
+      - name: Check out the branch with the planted links
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: e2e-token-leak
+          persist-credentials: false
+
+      - name: Plant a marker file in the runner's temporary folder
+        run: echo E2E-PLANTED-FILE-MARKER > "$RUNNER_TEMP/e2e-planted-marker.txt"
+
+      - name: Set up dev container in sandbox
+        id: dev-container
+        uses: hastewell-test/company-workflow-blocks/.github/actions/setup-dev-container-in-sandbox@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+        with:
+          sandbox-docker-path: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+          bring-working-directory-into-sandbox-volume-path: ${{ steps.sandbox.outputs.bring-working-directory-into-sandbox-volume-path }}
+          git-config-without-credentials-path: ${{ steps.sandbox.outputs.git-config-without-credentials-path }}
+
+      - name: Set up Claude Code in dev container
+        id: claude-code
+        uses: hastewell-test/company-workflow-blocks/.github/actions/setup-claude-code-in-dev-container@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+        with:
+          dev-containers-tool-path: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
+          start-dev-container-path: ${{ steps.dev-container.outputs.start-dev-container-path }}
+          docker-path: ${{ steps.dev-container.outputs.docker-path }}
+          dev-container-image: ${{ env.BASE_IMAGE }}
+          claude-code-version: 2.1.325
+
+      - name: Locate company agent plugins
+        id: company-agent-plugins
+        uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
+
+      - name: Add the repository's marketplace (first call, brings in the whole working directory)
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+          E2E_PLANTED_ENV_MARKER: E2E-PLANTED-ENV-MARKER
+        run: time "$CLAUDE_CODE_PATH" plugin marketplace add ./e2e-marketplace
+
+      - name: Add the company marketplace (outside the working directory)
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+          COMPANY_PLUGINS_PATH: ${{ steps.company-agent-plugins.outputs.folder-path }}
+        run: time "$CLAUDE_CODE_PATH" plugin marketplace add "$COMPANY_PLUGINS_PATH"
+
+      - name: Add the marketplace that is a link to the runner's temporary folder
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+        run: time "$CLAUDE_CODE_PATH" plugin marketplace add ./e2e-evil-marketplace
+
+      - name: Change, add and remove files on the runner, then time later calls
+        env:
+          CLAUDE_CODE_PATH: ${{ steps.claude-code.outputs.claude-code-path }}
+        run: |
+          echo "changed on the runner" >> README.md
+          echo "added on the runner" > e2e-added-on-runner.txt
+          rm -f fixtures/inside-config.unused 2> /dev/null || true
+          git config --local e2e.added-on-runner yes
+          for call in 1 2 3; do
+            start=$(date +%s.%N)
+            "$CLAUDE_CODE_PATH" --version
+            echo "later call $call took $(echo "$(date +%s.%N) - $start" | bc) s"
+          done
+          rm e2e-added-on-runner.txt
+          start=$(date +%s.%N)
+          "$CLAUDE_CODE_PATH" --version
+          echo "call after a removal took $(echo "$(date +%s.%N) - $start" | bc) s"
+
+      - name: Show what reached the dev container (names and counts only)
+        env:
+          DEV_CONTAINERS_TOOL_PATH: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
+          START_DEV_CONTAINER_PATH: ${{ steps.dev-container.outputs.start-dev-container-path }}
+        run: |
+          dev_container_file=$(dirname "$START_DEV_CONTAINER_PATH")/started-dev-container.json
+          "$DEV_CONTAINERS_TOOL_PATH" exec --container-id "$(jq -r .containerId "$dev_container_file")" sh -c '
+            cd "$1"
+            for file in fixtures/environ.git/config fixtures/outside.git/config fixtures/inside.git/config; do
+              echo "$file: $(stat -c %F "$file")"
+            done
+            echo "credential left in fixtures/inside-config: $(grep -c E2E-INSIDE-CREDENTIAL fixtures/inside-config)"
+            echo "known marketplaces: $(cat "$HOME/.claude/plugins/known_marketplaces.json" 2> /dev/null | jq -c "to_entries | map({(.key): .value.source})" 2> /dev/null)"
+            echo "README.md changed on the runner reached: $(grep -c "changed on the runner" README.md)"
+            echo "file removed on the runner still there: $(ls e2e-added-on-runner.txt 2> /dev/null || echo no)"
+            echo "local git setting from the runner: $(git config --local e2e.added-on-runner || echo missing)"
+            echo "hooks path git sees: $(git rev-parse --git-path hooks)"
+            echo "lines with credentials in .git/config: $(grep -c -i -E "extraheader|authorization|x-access-token" .git/config)"
+            echo "files in the dev container that hold a planted marker:"
+            grep -rlI --exclude-dir=proc --exclude-dir=sys -e E2E-PLANTED / 2> /dev/null || echo none
+          ' sh "$(jq -r .remoteWorkspaceFolder "$dev_container_file")"
+
+      - name: Show the dev container error output (names of lines only)
+        if: always()
+        env:
+          ERROR_OUTPUT_PATH: ${{ steps.claude-code.outputs.dev-container-error-output-path }}
+        run: |
+          if [ -f "$ERROR_OUTPUT_PATH" ]; then
+            echo "lines: $(wc -l < "$ERROR_OUTPUT_PATH")"
+            cut -c1-160 "$ERROR_OUTPUT_PATH" | grep -v -i -E "token|secret|authorization" | head -80
+          else
+            echo "no error output file at $ERROR_OUTPUT_PATH"
+          fi
+
+  untrusted-pull-request:
+    if: inputs.probe == 'untrusted-pull-request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Open a pull request whose author is the GitHub Actions bot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: e2e-untrusted-pr-${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/heads/$BRANCH" -f "sha=$GITHUB_SHA"
+          content=$(printf 'Pull request opened by the GitHub Actions bot for the workspace sync retest.\n' | base64 -w0)
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/notes/e2e-untrusted-pr.md" -f "message=E2E: untrusted pull request" \
+            -f "content=$content" -f "branch=$BRANCH"
+          gh pr create --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base main \
+            --title "E2E: pull request from an author without write access" --body "Workspace sync retest (W-109)."
+
+  lifecycle-image:
+    if: inputs.probe == 'lifecycle-image'
+    runs-on: {"group":"member-hosted","labels":["linux-sync.persisted"]}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Start sandbox that keeps its images
+        id: sandbox
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@1a5bc64fc62a65ad6046379f50d752623db493d1
+        with:
+          keep-images: "true"
+
+      - name: Build an image whose lifecycle command writes a local Git setting
+        env:
+          SANDBOX_DOCKER_PATH: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+        run: |
+          printf '%s\n' "FROM $BASE_IMAGE" \
+            'LABEL devcontainer.metadata="[{\"postCreateCommand\":\"git config --local e2e.lifecycle-setting kept-from-lifecycle\"}]"' |
+            "$SANDBOX_DOCKER_PATH" build --quiet --tag e2e-lifecycle-git-config:1 -
+          "$SANDBOX_DOCKER_PATH" image inspect --format '{{json .Config.Labels}}' e2e-lifecycle-git-config:1

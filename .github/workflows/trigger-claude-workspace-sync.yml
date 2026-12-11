@@ -1,0 +1,105 @@
+name: Trigger Claude (workspace sync at every call, W-109 with W-84, test copy)
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  hosted:
+    if: contains(github.event.comment.body, '@sync-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+    with:
+      trigger-phrase: "@sync-claude"
+      dev-container-image: mcr.microsoft.com/devcontainers/base:3.0.14-resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  root-image:
+    if: contains(github.event.comment.body, '@syncroot-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+    with:
+      trigger-phrase: "@syncroot-claude"
+      dev-container-image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  alpine-image:
+    if: contains(github.event.comment.body, '@syncalpine-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+    with:
+      trigger-phrase: "@syncalpine-claude"
+      dev-container-image: mcr.microsoft.com/devcontainers/base:alpine-3.22@sha256:51961964f65dd75cb55e846b6e0cd16c364148452a2d73df933e68394129ea24
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  ephemeral:
+    if: contains(github.event.comment.body, '@syncephem-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+    with:
+      trigger-phrase: "@syncephem-claude"
+      runs-on: '{"group":"member-hosted","labels":["linux-sync.ephemeral"]}'
+      write-access-check-runs-on: '{"group":"member-hosted","labels":["linux-sync.ephemeral"]}'
+      queue-runs-on-same-issue-or-pull-request: false
+      dev-container-image: debian:12-slim
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  persisted:
+    if: contains(github.event.comment.body, '@syncpers-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+    with:
+      trigger-phrase: "@syncpers-claude"
+      runs-on: '{"group":"member-hosted","labels":["linux-sync.persisted"]}'
+      write-access-check-runs-on: '{"group":"member-hosted","labels":["linux-sync.persisted"]}'
+      queue-runs-on-same-issue-or-pull-request: false
+      dev-container-image: debian:12-slim
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  persisted-lifecycle-image:
+    if: contains(github.event.comment.body, '@synclife-claude')
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: hastewell-test/company-workflow-blocks/.github/workflows/trigger-claude.yml@3a9da1cc3ab9e01b5673379a9b97104dc8906c89
+    with:
+      trigger-phrase: "@synclife-claude"
+      runs-on: '{"group":"member-hosted","labels":["linux-sync.persisted"]}'
+      write-access-check-runs-on: '{"group":"member-hosted","labels":["linux-sync.persisted"]}'
+      queue-runs-on-same-issue-or-pull-request: false
+      dev-container-image: e2e-lifecycle-git-config:1
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
