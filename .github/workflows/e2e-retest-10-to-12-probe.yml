@@ -1,0 +1,60 @@
+name: E2E batches 10 to 12 retest probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs-on:
+        description: The runs-on value as JSON, for example {"group":"member-hosted","labels":["linux-r10.ephemeral"]}.
+        required: true
+      keep-images:
+        description: The keep-images input of the start-sandbox action of test shr d9b9ee5 (real 0404a09).
+        default: "true"
+      pull-in-sandbox:
+        description: An image to pull with the sandbox's Docker after listing its images, or empty.
+        default: ""
+      seconds:
+        description: How long the job runs at the end.
+        default: "0"
+
+jobs:
+  probe:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    permissions:
+      contents: read
+    steps:
+      - name: Name the runner
+        run: |
+          echo "runner $RUNNER_NAME at $(date -u +%H:%M:%SZ)"
+          echo "SANDBOX_DOCKER_DATA_VOLUME=${SANDBOX_DOCKER_DATA_VOLUME:-<none>}"
+
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Check at the end that the sandbox is gone
+        uses: ./.github/actions/e2e-check-sandbox-gone-at-end
+
+      - name: Start sandbox
+        id: sandbox
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@d9b9ee51cdd4a40cc4335524fd25828a6b1f7fc4
+        with:
+          keep-images: ${{ inputs.keep-images }}
+
+      - name: Show the sandbox's stop timeout and the images its Docker starts with
+        env:
+          SANDBOX_DOCKER: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+          PULL_IN_SANDBOX: ${{ inputs.pull-in-sandbox }}
+        run: |
+          for name in $(docker ps --filter label=com.docker.compose.service=sandbox --format '{{.Names}}'); do
+            docker inspect --format '{{.Name}} StopTimeout={{.Config.StopTimeout}} volumes={{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' "$name"
+          done
+          echo "images in the sandbox's Docker at start:"
+          "$SANDBOX_DOCKER" image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}'
+          if [ -n "$PULL_IN_SANDBOX" ]; then "$SANDBOX_DOCKER" pull --quiet "$PULL_IN_SANDBOX"; fi
+
+      - name: Run for the given time
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds }}
+        run: |
+          echo "started at $(date -u +%H:%M:%SZ)"
+          sleep "$SECONDS_TO_RUN"
+          echo "ended at $(date -u +%H:%M:%SZ)"
