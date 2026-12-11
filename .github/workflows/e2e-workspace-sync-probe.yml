@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       probe:
-        description: token-leak-and-calls, untrusted-pull-request or lifecycle-image
+        description: token-leak-and-calls, untrusted-pull-request, lifecycle-image or job-docker-records
         required: true
 
 env:
@@ -173,3 +173,17 @@ jobs:
             'LABEL devcontainer.metadata="[{\"postCreateCommand\":\"git config --local e2e.lifecycle-setting kept-from-lifecycle\"}]"' |
             "$SANDBOX_DOCKER_PATH" build --quiet --tag e2e-lifecycle-git-config:1 -
           "$SANDBOX_DOCKER_PATH" image inspect --format '{{json .Config.Labels}}' e2e-lifecycle-git-config:1
+
+  job-docker-records:
+    if: inputs.probe == 'job-docker-records'
+    runs-on: {"group":"member-hosted","labels":["linux-sync.persisted"]}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: List the job Docker's images and its records of pulled and made images
+        run: |
+          echo "volume: $SANDBOX_DOCKER_DATA_VOLUME"
+          docker run --rm --volume "$SANDBOX_DOCKER_DATA_VOLUME:/data:ro" --entrypoint sh \
+            docker:29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f \
+            -c 'for record in pulled-images made-images container-creations; do echo "== $record"; cut -c1-200 "/data/$record" 2> /dev/null | tail -20; done'
