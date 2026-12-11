@@ -1,0 +1,36 @@
+name: E2E relay log print check (W-45 R-21)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  print:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Write a relay log that holds workflow commands
+        run: |
+          printf '%s\n' \
+            '2026-12-11T00:00:00.000Z server "github": refused the tool "x", which the repository does not allow' \
+            '::error title=Injected V2::this annotation must not appear' \
+            '::add-mask::refused' \
+            'text ##[warning]legacy command in the middle of a line' \
+            '##[add-mask]Write' > "$RUNNER_TEMP/tool-relay.log"
+          printf '%s' 'last line without a line break ::error::no-newline-end' >> "$RUNNER_TEMP/tool-relay.log"
+      - name: Show tool relay log
+        env:
+          TOOL_RELAY_LOG_PATH: ${{ runner.temp }}/tool-relay.log
+        run: |
+          if [[ -s $TOOL_RELAY_LOG_PATH ]]; then
+            token=$(od --address-radix=n --read-bytes=16 --format=x8 /dev/urandom | tr --delete ' \n')
+            echo "::stop-commands::$token"
+            cat "$TOOL_RELAY_LOG_PATH"
+            if [[ -n $(tail --bytes 1 "$TOOL_RELAY_LOG_PATH") ]]; then
+              echo
+            fi
+            echo "::$token::"
+          fi
+      - name: Commands work again after the log
+        run: |
+          echo "the word refused and the word Write stay readable"
+          echo "::notice title=Control::commands are processed again after the resume line"
