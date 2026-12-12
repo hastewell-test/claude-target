@@ -1,0 +1,78 @@
+name: E2E batches 9, 11 and 14 retest probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs-on:
+        description: The runs-on value as JSON, for example {"group":"member-hosted","labels":["linux-b11n.ephemeral"]}.
+        required: true
+      mode:
+        description: sandbox starts a sandbox with the start-sandbox action of test shr b2ebba0 (real b8b34ad); remove-job-docker-volume only removes the runner Docker's job Docker volume.
+        default: sandbox
+      keep-images:
+        description: The keep-images input of the start-sandbox action.
+        default: "true"
+      pull-in-sandbox:
+        description: An image to pull with the sandbox's Docker after listing its images, or empty.
+        default: ""
+      seconds:
+        description: How long the job runs at the end.
+        default: "0"
+
+jobs:
+  probe:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    permissions:
+      contents: read
+    steps:
+      - name: Name the runner and show what the job sees of the runner's settings
+        run: |
+          echo "runner $RUNNER_NAME at $(date -u +%H:%M:%SZ)"
+          echo "SANDBOX_DOCKER_DATA_VOLUME=${SANDBOX_DOCKER_DATA_VOLUME:-<none>}"
+          env | grep -i -E 'marker|health' || echo "the job sees no marker or health setting"
+          ls -lA /run 2>&1 || true
+          echo "job Docker volume in the runner's Docker:"
+          docker volume inspect --format '{{.Name}} driver {{.Driver}} options {{json .Options}}' job-docker-data 2>&1 || true
+
+      - name: Remove the job Docker volume
+        if: inputs.mode == 'remove-job-docker-volume'
+        run: |
+          docker volume rm job-docker-data
+          docker volume ls
+
+      - name: Checkout repository
+        if: inputs.mode == 'sandbox'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Check at the end that the sandbox is gone
+        if: inputs.mode == 'sandbox'
+        uses: ./.github/actions/e2e-check-sandbox-gone-at-end
+
+      - name: Start sandbox
+        if: inputs.mode == 'sandbox'
+        id: sandbox
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@b2ebba0d1c8cd596314f32d620e78d9e6da18e40
+        with:
+          keep-images: ${{ inputs.keep-images }}
+
+      - name: Show the sandbox and the images its Docker starts with
+        if: inputs.mode == 'sandbox'
+        env:
+          SANDBOX_DOCKER: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+          PULL_IN_SANDBOX: ${{ inputs.pull-in-sandbox }}
+        run: |
+          for name in $(docker ps --filter label=com.docker.compose.service=sandbox --format '{{.Names}}'); do
+            docker inspect --format '{{.Name}} health {{if .State.Health}}{{.State.Health.Status}}{{end}} StopTimeout={{.Config.StopTimeout}} volumes={{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' "$name"
+            docker exec "$name" sh -c 'ls -lA /run/sandbox 2>&1' || true
+          done
+          echo "images in the sandbox's Docker at start:"
+          "$SANDBOX_DOCKER" image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}'
+          if [ -n "$PULL_IN_SANDBOX" ]; then "$SANDBOX_DOCKER" pull --quiet "$PULL_IN_SANDBOX"; fi
+
+      - name: Run for the given time
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds }}
+        run: |
+          echo "started at $(date -u +%H:%M:%SZ)"
+          sleep "$SECONDS_TO_RUN"
+          echo "ended at $(date -u +%H:%M:%SZ)"
