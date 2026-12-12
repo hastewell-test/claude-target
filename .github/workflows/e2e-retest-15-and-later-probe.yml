@@ -56,7 +56,7 @@ jobs:
         if: inputs.show-job-docker-data
         run: |
           runner_image=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep actions-runner | head -n 1)
-          docker run --rm --pull never --volume job-docker-data:/data --entrypoint ls "$runner_image" -lnA /data
+          docker run --rm --pull never --user 0 --volume job-docker-data:/data --entrypoint ls "$runner_image" -lnA /data
 
       - name: Pull an image with the runner's own Docker
         if: inputs.pull-on-runner != ''
@@ -68,7 +68,7 @@ jobs:
         if: inputs.mode == 'remove-job-docker-volume'
         run: |
           runner_image=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep actions-runner | head -n 1)
-          docker run --rm --pull never --volume job-docker-data:/data --entrypoint sh "$runner_image" \
+          docker run --rm --pull never --user 0 --volume job-docker-data:/data --entrypoint sh "$runner_image" \
             -c 'date -u > /data/e2e-marker-written-before-removal && ls -lnA /data'
           docker volume rm job-docker-data
           docker volume ls
