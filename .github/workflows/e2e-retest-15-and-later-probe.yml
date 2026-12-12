@@ -45,6 +45,10 @@ jobs:
           docker volume inspect --format '{{.Name}} driver {{.Driver}} options {{json .Options}}' job-docker-data 2>&1 || true
           echo "images in the runner's Docker:"
           docker image ls --digests --format '{{.Repository}}:{{.Tag}} {{.Digest}} {{.ID}}' 2>&1 || true
+          diag="$RUNNER_WORKSPACE/../../_diag"
+          echo "runner diagnostics: $(ls "$diag" 2>&1 | tr '\n' ' ')"
+          echo "lines about updates in the runner diagnostics: $(cat "$diag"/Runner_*.log 2>/dev/null | grep -i -c update)"
+          cat "$diag"/Runner_*.log 2>/dev/null | grep -i update | head -n 20 | cut -c 1-220 || true
 
       - name: Show the top of the job Docker volume
         if: inputs.show-job-docker-data
