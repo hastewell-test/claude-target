@@ -13,7 +13,9 @@ on:
           volume.
         default: sandbox
       keep-images:
-        description: The keep-images input of the start-sandbox action, passed unchanged.
+        description: >-
+          The keep-images input of the start-sandbox action, passed unchanged, except that <empty> passes an empty value
+          (an empty dispatch input gets this input's default).
         default: "true"
       pull-on-runner:
         description: An image to pull with the runner's own Docker, or empty.
@@ -84,7 +86,7 @@ jobs:
         id: sandbox
         uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@a3293c96772913a01db8b41b9f641002f571c6b5
         with:
-          keep-images: ${{ inputs.keep-images }}
+          keep-images: ${{ fromJSON(inputs.keep-images == '<empty>' && '""' || toJSON(inputs.keep-images)) }}
 
       - name: Show the sandbox and the images its Docker starts with
         if: inputs.mode == 'sandbox'
